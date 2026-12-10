@@ -67,7 +67,7 @@ const $=id=>document.getElementById(id);
 const idx=(x,y,n=N)=>y*n+x;
 const rand=()=>Math.random()*2-1;
 function mean(a){let s=0;for(const v of a)s+=v;return s/a.length}
-function rms(a){const m=mean(a);let s=0;for(const v of a)s+=(v-m)*(v-m);return Math.sqrt(s/a.length)}
+function rms(a){let s=0,c=0;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const xx=(x-N/2)/(N/2),yy=(y-N/2)/(N/2);if(xx*xx+yy*yy<=1){s+=a[idx(x,y)];c++}}const m=s/c;let q=0;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const xx=(x-N/2)/(N/2),yy=(y-N/2)/(N/2);if(xx*xx+yy*yy<=1)q+=(a[idx(x,y)]-m)**2}return Math.sqrt(q/c)}
 function normalizeZero(a){const m=mean(a);return Float32Array.from(a,v=>v-m)}
 function makeAtmosphere(){
   const t=frame*.035*Number($('speed').value), strength=Number($('strength').value);
@@ -166,12 +166,12 @@ function plotSurface(id,a,n=N){
   Plotly.react(id,[{z:grid(a,n),type:'surface',colorscale:'Turbo',showscale:false,hovertemplate:'x=%{x}<br>y=%{y}<br>value=%{z:.3f}<extra></extra>'}],{margin:{l:0,r:0,t:4,b:0},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#a9bdd2',size:10},scene:{xaxis:{title:'x',color:'#7890aa',gridcolor:'#263a52'},yaxis:{title:'y',color:'#7890aa',gridcolor:'#263a52'},zaxis:{title:'waves',color:'#7890aa',gridcolor:'#263a52'},bgcolor:'rgba(0,0,0,0)',camera:{eye:{x:1.5,y:1.5,z:1.05}}}},{responsive:true,displayModeBar:false});
 }
 function plotHeat(id,a,n=N){
-  Plotly.react(id,[{z:grid(a,n),type:'heatmap',colorscale:'Magma',showscale:false,hovertemplate:'x=%{x}<br>y=%{y}<br>value=%{z:.4f}<extra></extra>'}],{margin:{l:28,r:5,t:4,b:24},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0}',font:{color:'#a9bdd2',size:10},xaxis:{title:'x',color:'#7890aa'},yaxis:{title:'y',color:'#7890aa',autorange:'reversed'}},{responsive:true,displayModeBar:false});
+  Plotly.react(id,[{z:grid(a,n),type:'heatmap',colorscale:'Magma',showscale:false,hovertemplate:'x=%{x}<br>y=%{y}<br>value=%{z:.4f}<extra></extra>'}],{margin:{l:28,r:5,t:4,b:24},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#a9bdd2',size:10},xaxis:{title:'x',color:'#7890aa'},yaxis:{title:'y',color:'#7890aa',autorange:'reversed'}},{responsive:true,displayModeBar:false});
 }
 function plotSensor(m){
   const n=m.count,x=[],y=[],u=[],v=[];
   for(let gy=0;gy<n;gy++)for(let gx=0;gx<n;gx++){const q=gy*n+gx;x.push(gx);y.push(gy);u.push(m.sx[q]*8);v.push(m.sy[q]*8)}
-  Plotly.react('sensorPlot',[{x,y,mode:'markers',type:'scatter',marker:{size:5,color:'#55d6e8'},name:'lenslet'},{x,y,u,v,mode:'markers',type:'scatter',marker:{opacity:0},name:'slope',showlegend:false},{x:x.flatMap((v,i)=>[v,v+u[i],null]),y:y.flatMap((v,i)=>[v,v+v[i],null]),mode:'lines',type:'scatter',line:{color:'#ffc66d',width:1.5},showlegend:false}],{margin:{l:28,r:8,t:4,b:24},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#a9bdd2',size:10},xaxis:{range:[-1,n],color:'#7890aa',scaleanchor:'y'},yaxis:{range:[n,-1],color:'#7890aa'}},{responsive:true,displayModeBar:false});
+  Plotly.react('sensorPlot',[{x,y,mode:'markers',type:'scatter',marker:{size:5,color:'#55d6e8'},name:'lenslet'},{x,y,u,v,mode:'markers',type:'scatter',marker:{opacity:0},name:'slope',showlegend:false},{x:x.flatMap((v,i)=>[v,v+u[i],null]),y:y.flatMap((value,i)=>[value,value+v[i],null]),mode:'lines',type:'scatter',line:{color:'#ffc66d',width:1.5},showlegend:false}],{margin:{l:28,r:8,t:4,b:24},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#a9bdd2',size:10},xaxis:{range:[-1,n],color:'#7890aa',scaleanchor:'y'},yaxis:{range:[n,-1],color:'#7890aa'}},{responsive:true,displayModeBar:false});
 }
 function updateMatrix(m){
   const n=m.count,limit=Math.min(n,8);let html='<table><tbody>';
