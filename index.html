@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#08111f" />
+  <title>Adaptive Optics Lab</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root{color-scheme:dark;--bg:#07111f;--panel:#101e30;--panel2:#14243a;--line:#263a52;--text:#e8f0fb;--muted:#94a8c1;--cyan:#55d6e8;--green:#68e0ad;--amber:#ffc66d}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#142943 0,#07111f 42%);color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{padding:24px clamp(16px,3vw,40px) 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+    .eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.18em;font-weight:800}.title{font-size:clamp(22px,3vw,32px);font-weight:800;margin:4px 0}.subtitle{color:var(--muted);max-width:780px}
+    .badge{border:1px solid #286075;background:#0b2636;color:#9deaf2;padding:7px 11px;border-radius:99px;font-size:12px}
+    main{padding:22px clamp(14px,3vw,40px) 40px;max-width:1600px;margin:auto}
+    .toolbar,.panel,.metric{background:linear-gradient(145deg,rgba(20,36,58,.96),rgba(13,27,44,.96));border:1px solid var(--line);border-radius:14px}
+    .toolbar{padding:16px;display:grid;grid-template-columns:repeat(4,minmax(150px,1fr)) auto;gap:16px;align-items:end;margin-bottom:18px}
+    label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}input[type=range]{width:100%;accent-color:var(--cyan)}select{width:100%;background:#0b192a;color:var(--text);border:1px solid var(--line);padding:9px;border-radius:8px}
+    .value{color:var(--cyan);font-variant-numeric:tabular-nums;float:right}
+    button{border:0;border-radius:9px;padding:10px 15px;font-weight:750;cursor:pointer;background:var(--cyan);color:#05202a}button.secondary{background:#20354d;color:var(--text);border:1px solid #35506e}button:disabled{opacity:.45;cursor:not-allowed}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.metric{padding:13px 16px}.metric .k{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em}.metric .v{font-size:24px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}.metric .hint{font-size:11px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.panel{padding:14px;min-width:0}.panel h2{font-size:14px;margin:0 0 2px}.panel p{color:var(--muted);font-size:12px;margin:0 0 8px}.plot{height:300px;width:100%}.plot.short{height:255px}
+    .section-title{font-size:17px;margin:24px 0 10px}.matrix-panel{overflow:auto}.matrix-panel table{border-collapse:collapse;width:100%;font:11px ui-monospace,monospace;text-align:right}.matrix-panel td{padding:4px 6px;border:1px solid #243951;color:#bdebf0;min-width:42px}
+    .note{margin-top:16px;padding:13px 15px;background:#0c2030;border-left:3px solid var(--amber);border-radius:8px;color:#c3d1e1;font-size:12px}
+    footer{color:#7188a4;text-align:center;padding:22px;font-size:11px}
+    @media(max-width:950px){.toolbar{grid-template-columns:repeat(2,1fr)}.metrics{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:650px){.grid{grid-template-columns:1fr}.toolbar{grid-template-columns:1fr}.plot{height:270px}.metrics{grid-template-columns:repeat(2,1fr)}}
+  </style>
+</head>
+<body>
+<header>
+  <div><div class="eyebrow">ASTRONOMY · OPTICS · LINEAR ALGEBRA</div><div class="title">Adaptive Optics Lab</div><div class="subtitle">가상 대기 난류 → 셰크-하트만 파면 센서 → 파면 복원 → 변형 거울 보정 과정을 브라우저에서 시뮬레이션합니다.</div></div>
+  <div class="badge">BROWSER-BASED SIMULATION · v0.1</div>
+</header>
+<main>
+  <section class="toolbar">
+    <div><label for="strength">대기 난류 강도 <span class="value" id="strengthVal">0.65</span></label><input id="strength" type="range" min="0" max="1.5" step=".05" value=".65"></div>
+    <div><label for="noise">센서 측정 잡음 <span class="value" id="noiseVal">0.02</span></label><input id="noise" type="range" min="0" max=".2" step=".005" value=".02"></div>
+    <div><label for="speed">난류 변화 속도 <span class="value" id="speedVal">0.35</span></label><input id="speed" type="range" min="0" max="1" step=".05" value=".35"></div>
+    <div><label for="mode">센서·거울 설정</label><select id="mode"><option value="8">8 × 8 렌즈 / 액추에이터</option><option value="6">6 × 6 렌즈 / 액추에이터</option><option value="10">10 × 10 렌즈 / 액추에이터</option></select></div>
+    <div class="actions"><button id="runBtn">일시정지</button><button class="secondary" id="stepBtn">한 프레임</button><button class="secondary" id="resetBtn">초기화</button></div>
+  </section>
+  <section class="metrics">
+    <div class="metric"><div class="k">Wavefront RMS · Before</div><div class="v" id="rmsBefore">—</div><div class="hint">파면 평균 제거 후 (waves)</div></div>
+    <div class="metric"><div class="k">Wavefront RMS · After</div><div class="v" id="rmsAfter">—</div><div class="hint">거울 보정 후 (waves)</div></div>
+    <div class="metric"><div class="k">RMS Reduction</div><div class="v" id="reduction">—</div><div class="hint">파면 오차 감소율</div></div>
+    <div class="metric"><div class="k">Strehl Ratio</div><div class="v" id="strehl">—</div><div class="hint">이상적인 PSF 대비 최대 세기</div></div>
+  </section>
+  <div class="grid">
+    <section class="panel"><h2>01 · Atmospheric Wavefront</h2><p>대기 난류가 만드는 광로차(OPD) — 단위: 파장(waves)</p><div id="atmosPlot" class="plot"></div></section>
+    <section class="panel"><h2>02 · Shack–Hartmann Sensor</h2><p>렌즈별 초점 이동 벡터 — 화살표는 측정된 파면 기울기를 나타냄</p><div id="sensorPlot" class="plot"></div></section>
+    <section class="panel"><h2>03 · Reconstructed Wavefront</h2><p>센서의 기울기 측정값으로 최소제곱 파면 복원</p><div id="reconPlot" class="plot"></div></section>
+    <section class="panel"><h2>04 · Deformable Mirror</h2><p>액추에이터가 만든 거울 표면 변위 — 단위: waves</p><div id="mirrorPlot" class="plot"></div></section>
+    <section class="panel"><h2>05 · Star Image Before AO</h2><p>대기 난류가 있는 망원경의 점확산함수(PSF)</p><div id="beforePlot" class="plot short"></div></section>
+    <section class="panel"><h2>06 · Star Image After AO</h2><p>변형 거울 보정 후 점확산함수(PSF)</p><div id="afterPlot" class="plot short"></div></section>
+  </div>
+  <h3 class="section-title">센서 측정 행렬 · Shack–Hartmann slopes</h3>
+  <section class="panel matrix-panel"><div id="matrixTable">계산 중…</div></section>
+  <div class="note"><b>모델의 범위:</b> 현재 버전은 교육용 수치 모델입니다. 대기 난류는 시간에 따라 변하는 공간 상관 파면으로 근사하고, 센서는 각 렌즈 영역의 평균 기울기를 측정합니다. 파면 복원은 기울기 데이터의 적분형 최소제곱 근사이며, 실제 상용 장비의 광학·제어 모델 전체를 재현한 것은 아닙니다. Strehl Ratio는 계산된 PSF의 최대 세기를 이상적인 PSF와 비교합니다.</div>
+</main>
+<footer>Adaptive Optics Lab · Educational simulation · GitHub Pages</footer>
+<script>
+const N=64, TAU=Math.PI*2;
+let running=true, frame=0, timer=null, lastData=null, plotsReady=false;
+const $=id=>document.getElementById(id);
+const idx=(x,y,n=N)=>y*n+x;
+const rand=()=>Math.random()*2-1;
+function mean(a){let s=0;for(const v of a)s+=v;return s/a.length}
+function rms(a){const m=mean(a);let s=0;for(const v of a)s+=(v-m)*(v-m);return Math.sqrt(s/a.length)}
+function normalizeZero(a){const m=mean(a);return Float32Array.from(a,v=>v-m)}
+function makeAtmosphere(){
+  const t=frame*.035*Number($('speed').value), strength=Number($('strength').value);
+  const modes=[[1,1,.9],[2,1,.55],[1,3,.5],[3,2,.38],[4,1,.25],[2,5,.22],[5,4,.16],[6,2,.12],[3,7,.1],[8,5,.07]];
+  const w=new Float32Array(N*N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const xx=(x-N/2)/(N/2), yy=(y-N/2)/(N/2);let v=0;
+    for(let k=0;k<modes.length;k++){const [fx,fy,a]=modes[k];v+=a*Math.sin(TAU*(fx*xx+fy*yy)+t*(.35+k*.11)+k*1.7);v+=a*.55*Math.cos(TAU*(fy*xx-fx*yy)-t*(.22+k*.08)+k);}
+    const r=Math.hypot(xx,yy);const pupil=r<=1?1:0;
+    w[idx(x,y)]=v*strength*pupil;
+  }
+  return normalizeZero(w);
+}
+function sensorMeasure(w, count, noise){
+  const sx=new Float32Array(count*count), sy=new Float32Array(count*count), step=N/count;
+  for(let gy=0;gy<count;gy++)for(let gx=0;gx<count;gx++){
+    let ax=0,ay=0,c=0;
+    const x0=Math.max(1,Math.floor(gx*step)),x1=Math.min(N-1,Math.floor((gx+1)*step));
+    const y0=Math.max(1,Math.floor(gy*step)),y1=Math.min(N-1,Math.floor((gy+1)*step));
+    for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){ax+=(w[idx(x+1,y)]-w[idx(x-1,y)])*.5;ay+=(w[idx(x,y+1)]-w[idx(x,y-1)])*.5;c++}
+    const q=gy*count+gx;sx[q]=(c?ax/c:0)+rand()*noise;sy[q]=(c?ay/c:0)+rand()*noise;
+  }
+  return {sx,sy,count};
+}
+// Least-squares reconstruction on a grid: solve the discrete Poisson equation
+// div(grad(W)) = div(measured slopes), fixing the unobservable piston to zero.
+function reconstruct(m){
+  const n=m.count, h=N/n, div=new Float32Array(n*n), out=new Float32Array(n*n);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const q=y*n+x, left=x?m.sx[q-1]:m.sx[q], right=x<n-1?m.sx[q+1]:m.sx[q];
+    const up=y?m.sy[q-n]:m.sy[q], down=y<n-1?m.sy[q+n]:m.sy[q];
+    div[q]=(right-left+down-up)*.5;
+  }
+  // Jacobi iteration for a stable, educational Poisson solve.
+  let a=out,b=new Float32Array(n*n);
+  for(let it=0;it<180;it++){
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const q=y*n+x;let sum=0,k=0;
+      if(x){sum+=a[q-1];k++}if(x<n-1){sum+=a[q+1];k++}if(y){sum+=a[q-n];k++}if(y<n-1){sum+=a[q+n];k++}
+      b[q]=k?(sum-div[q]*h*h)/k:0;
+    }
+    const tmp=a;a=b;b=tmp;
+  }
+  const small=normalizeZero(a), full=new Float32Array(N*N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const gx=x/h-.5,gy=y/h-.5,x0=Math.max(0,Math.min(n-1,Math.floor(gx))),y0=Math.max(0,Math.min(n-1,Math.floor(gy)));
+    const x1=Math.min(n-1,x0+1),y1=Math.min(n-1,y0+1),tx=Math.max(0,Math.min(1,gx-x0)),ty=Math.max(0,Math.min(1,gy-y0));
+    const v0=small[y0*n+x0]*(1-tx)+small[y0*n+x1]*tx,v1=small[y1*n+x0]*(1-tx)+small[y1*n+x1]*tx;
+    full[idx(x,y)]=v0*(1-ty)+v1*ty;
+  }
+  return normalizeZero(full);
+}
+function makeMirror(estimated,count){
+  const h=N/count, actuators=new Float32Array(count*count), mirror=new Float32Array(N*N);
+  for(let gy=0;gy<count;gy++)for(let gx=0;gx<count;gx++){
+    const x=Math.min(N-1,Math.floor((gx+.5)*h)),y=Math.min(N-1,Math.floor((gy+.5)*h));
+    actuators[gy*count+gx]=-.5*estimated[idx(x,y)];
+  }
+  const sigma=h*.72;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    let v=0,ws=0;
+    for(let gy=0;gy<count;gy++)for(let gx=0;gx<count;gx++){
+      const cx=(gx+.5)*h,cy=(gy+.5)*h,d2=(x-cx)**2+(y-cy)**2,w=Math.exp(-d2/(2*sigma*sigma));
+      v+=actuators[gy*count+gx]*w;ws+=w;
+    }
+    mirror[idx(x,y)]=ws?v/ws:0;
+  }
+  return {mirror,actuators};
+}
+function fft1d(re,im){
+  const n=re.length;
+  for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+  for(let len=2;len<=n;len<<=1){const ang=-TAU/len,wr0=Math.cos(ang),wi0=Math.sin(ang);
+    for(let i=0;i<n;i+=len){let wr=1,wi=0;for(let j=0;j<len/2;j++){const u=i+j,v=i+j+len/2,tr=wr*re[v]-wi*im[v],ti=wr*im[v]+wi*re[v];re[v]=re[u]-tr;im[v]=im[u]-ti;re[u]+=tr;im[u]+=ti;const nw=wr*wr0-wi*wi0;wi=wr*wi0+wi*wr0;wr=nw}}
+  }
+}
+function fft2d(re,im){
+  for(let y=0;y<N;y++){const a= new Float64Array(N),b=new Float64Array(N);for(let x=0;x<N;x++){a[x]=re[idx(x,y)];b[x]=im[idx(x,y)]}fft1d(a,b);for(let x=0;x<N;x++){re[idx(x,y)]=a[x];im[idx(x,y)]=b[x]}}
+  for(let x=0;x<N;x++){const a=new Float64Array(N),b=new Float64Array(N);for(let y=0;y<N;y++){a[y]=re[idx(x,y)];b[y]=im[idx(x,y)]}fft1d(a,b);for(let y=0;y<N;y++){re[idx(x,y)]=a[y];im[idx(x,y)]=b[y]}}
+}
+function calculatePSF(w){
+  const re=new Float64Array(N*N),im=new Float64Array(N*N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const xx=(x-N/2)/(N/2),yy=(y-N/2)/(N/2),inside=xx*xx+yy*yy<=1;
+    if(inside){const ph=TAU*w[idx(x,y)];re[idx(x,y)]=Math.cos(ph);im[idx(x,y)]=Math.sin(ph)}
+  }
+  fft2d(re,im);const psf=new Float32Array(N*N);let total=0,max=0;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const xx=(x+N/2)%N,yy=(y+N/2)%N,q=idx(x,y),v=re[idx(xx,yy)]**2+im[idx(xx,yy)]**2;psf[q]=v;total+=v;if(v>max)max=v;
+  }
+  for(let i=0;i<psf.length;i++)psf[i]/=total||1;
+  return {psf,max};
+}
+function grid(a,n){const z=[];for(let y=0;y<n;y++)z.push(Array.from(a.slice(y*n,(y+1)*n)));return z}
+function plotSurface(id,a,n=N){
+  Plotly.react(id,[{z:grid(a,n),type:'surface',colorscale:'Turbo',showscale:false,hovertemplate:'x=%{x}<br>y=%{y}<br>value=%{z:.3f}<extra></extra>'}],{margin:{l:0,r:0,t:4,b:0},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#a9bdd2',size:10},scene:{xaxis:{title:'x',color:'#7890aa',gridcolor:'#263a52'},yaxis:{title:'y',color:'#7890aa',gridcolor:'#263a52'},zaxis:{title:'waves',color:'#7890aa',gridcolor:'#263a52'},bgcolor:'rgba(0,0,0,0)',camera:{eye:{x:1.5,y:1.5,z:1.05}}}},{responsive:true,displayModeBar:false});
+}
+function plotHeat(id,a,n=N){
+  Plotly.react(id,[{z:grid(a,n),type:'heatmap',colorscale:'Magma',showscale:false,hovertemplate:'x=%{x}<br>y=%{y}<br>value=%{z:.4f}<extra></extra>'}],{margin:{l:28,r:5,t:4,b:24},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0}',font:{color:'#a9bdd2',size:10},xaxis:{title:'x',color:'#7890aa'},yaxis:{title:'y',color:'#7890aa',autorange:'reversed'}},{responsive:true,displayModeBar:false});
+}
+function plotSensor(m){
+  const n=m.count,x=[],y=[],u=[],v=[];
+  for(let gy=0;gy<n;gy++)for(let gx=0;gx<n;gx++){const q=gy*n+gx;x.push(gx);y.push(gy);u.push(m.sx[q]*8);v.push(m.sy[q]*8)}
+  Plotly.react('sensorPlot',[{x,y,mode:'markers',type:'scatter',marker:{size:5,color:'#55d6e8'},name:'lenslet'},{x,y,u,v,mode:'markers',type:'scatter',marker:{opacity:0},name:'slope',showlegend:false},{x:x.flatMap((v,i)=>[v,v+u[i],null]),y:y.flatMap((v,i)=>[v,v+v[i],null]),mode:'lines',type:'scatter',line:{color:'#ffc66d',width:1.5},showlegend:false}],{margin:{l:28,r:8,t:4,b:24},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#a9bdd2',size:10},xaxis:{range:[-1,n],color:'#7890aa',scaleanchor:'y'},yaxis:{range:[n,-1],color:'#7890aa'}},{responsive:true,displayModeBar:false});
+}
+function updateMatrix(m){
+  const n=m.count,limit=Math.min(n,8);let html='<table><tbody>';
+  for(let y=0;y<limit;y++){html+='<tr>';for(let x=0;x<limit;x++){const q=y*n+x;html+='<td>'+m.sx[q].toFixed(3)+'</td>'}html+='</tr>'}html+='</tbody></table><p style="margin:8px 0 0">가로 기울기 행렬 Sx 일부 표시 ('+limit+'×'+limit+'). 세로 기울기 Sy도 같은 방식으로 계산됩니다.</p>';$('matrixTable').innerHTML=html;
+}
+function render(){
+  const count=Number($('mode').value),atmos=makeAtmosphere(),sensor=sensorMeasure(atmos,count,Number($('noise').value)),estimated=reconstruct(sensor);
+  const {mirror,actuators}=makeMirror(estimated,count),aoOn=window.aoEnabled!==false;
+  const corrected=Float32Array.from(atmos,(v,i)=>v+(aoOn?2*mirror[i]:0));
+  const before=calculatePSF(atmos),after=calculatePSF(corrected),rb=rms(atmos),ra=rms(corrected),reduction=rb>1e-8?(1-ra/rb)*100:0;
+  // The ideal reference uses a flat wavefront through the same circular pupil.
+  const ideal=calculatePSF(new Float32Array(N*N)),strehl=ideal.max?after.max/ideal.max:0;
+  plotSurface('atmosPlot',atmos);plotSensor(sensor);plotSurface('reconPlot',estimated);plotSurface('mirrorPlot',mirror);
+  plotHeat('beforePlot',before.psf);plotHeat('afterPlot',after.psf);
+  $('rmsBefore').textContent=rb.toFixed(4);$('rmsAfter').textContent=ra.toFixed(4);$('reduction').textContent=(aoOn?reduction:0).toFixed(1)+'%';$('strehl').textContent=strehl.toFixed(3);
+  updateMatrix(sensor);lastData={atmos,sensor,estimated,mirror,corrected,actuators,before,after};frame++;
+}
+function updateLabels(){for(const [id,out] of [['strength','strengthVal'],['noise','noiseVal'],['speed','speedVal']])$(out).textContent=Number($(id).value).toFixed(2)}
+function start(){if(timer)clearInterval(timer);timer=setInterval(()=>{if(running)render()},180)}
+$('runBtn').addEventListener('click',()=>{running=!running;$('runBtn').textContent=running?'일시정지':'계속 실행'});
+$('stepBtn').addEventListener('click',()=>render());
+$('resetBtn').addEventListener('click',()=>{frame=0;$('strength').value=.65;$('noise').value=.02;$('speed').value=.35;window.aoEnabled=true;updateLabels();render()});
+for(const id of ['strength','noise','speed','mode'])$(id).addEventListener('input',()=>{updateLabels();if(!running)render()});
+window.aoEnabled=true;
+const aoToggle=document.createElement('button');aoToggle.className='secondary';aoToggle.textContent='AO ON';aoToggle.title='적응 광학 보정 켜기/끄기';aoToggle.addEventListener('click',()=>{window.aoEnabled= !window.aoEnabled;aoToggle.textContent=window.aoEnabled?'AO ON':'AO OFF';render()});document.querySelector('.actions').appendChild(aoToggle);
+updateLabels();render();start();
+</script>
+</body>
+</html>
